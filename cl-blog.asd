@@ -29,7 +29,7 @@
   :in-order-to ((test-op (test-op "cl-blog/tests"))))
 
 (defsystem "cl-blog/tests"
-  :depends-on ("cl-blog" "rove")
+  :depends-on ("cl-blog" (:version "rove" "0.15.1") (:version "rove-fixtures" "0.1.2"))
   :pathname "tests"
   :serial t
   :components ((:file "package")
