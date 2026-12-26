@@ -9,6 +9,8 @@
 ;;;   nav                     [{name, url}], the header links ([])
 ;;;   license                 {name, url, image}: the footer's licence link,
 ;;;                           IMAGE a path under the site root (none)
+;;;   content-width           the pages' width in pixels, an integer ≥ 1
+;;;                           (the theme's 736)
 ;;;   kind                    blog (posts, the default) or docs (pages)
 ;;; Docs sites only:
 ;;;   pages-dir               the pages' directory, relative to the root and
@@ -32,6 +34,8 @@
    (nav :initarg :nav :reader site-nav :documentation "List of (name . url).")
    (license :initarg :license :reader site-license
             :documentation "NIL or a plist (:name :url :image).")
+   (content-width :initarg :content-width :reader site-content-width
+                  :documentation "The pages' width in pixels, or NIL for the theme's own.")
    (pages-dir :initarg :pages-dir :reader site-pages-dir
               :documentation "Docs: the pages' directory, relative to the root.")
    (index :initarg :index :reader site-index
@@ -81,6 +85,12 @@
                         (and (plusp (length image)) image))))
         (t (error 'invalid-site :reason "license must be {name, url, image}"))))
 
+(defun %content-width (table)
+  (let ((width (%setting table "content-width")))
+    (unless (or (null width) (and (integerp width) (plusp width)))
+      (error 'invalid-site :reason "content-width must be a positive integer (pixels)"))
+    width))
+
 (defun %kind (table)
   (let ((kind (%site-string table "kind" :default "blog")))
     (cond ((string-equal kind "blog") :blog)
@@ -123,6 +133,8 @@
                        :feeds (%string-list (%setting table "feeds") "feeds")
                        :nav (%nav (%setting table "nav"))
                        :license (%license (%setting table "license"))
+                       :content-width
+                       (%content-width table)
                        :pages-dir (%pages-dir table)
                        :index (let ((index (%site-string table "index")))
                                 (and (plusp (length index)) index))

@@ -353,16 +353,29 @@ near-black links instead of engels' blue, and the old grey code background."
                               ("engels-code-bg" . "#262a31"))
                       :toggle-attribute "data-theme"))
 
-(defun site-stylesheet (&optional documents)
+(defun %content-width-stylesheet (width)
+  "The rules that make a page's content WIDTH pixels wide."
+  (css:merge-stylesheets
+   (css:make-stylesheet
+    (list (css:make-rule ":root"
+                         (list (css:make-declaration "--blog-content-width"
+                                                     (format nil "~Dpx" width))))))
+   (css-backend-lass:compile-lass-file
+    (asdf:system-relative-pathname "cl-blog" "theme/content-width.lass"))))
+
+(defun site-stylesheet (&key documents content-width)
   "engels, the blog colours, highlight-protocol's code colours (light and
 dark, the same data-theme toggle) and theme/brutal.lass as one css-protocol
-stylesheet; pruned to the rules DOCUMENTS (html-documents) can use."
+stylesheet; pruned to the rules DOCUMENTS (html-documents) can use.
+CONTENT-WIDTH: the pages' width in pixels, or NIL for engels' 736."
   (let ((sheet (css:merge-stylesheets
                 (engels:stylesheet)
                 (css:css-theme-stylesheet (blog-theme))
                 (hl:highlight-stylesheet :toggle-attribute "data-theme")
                 (css-backend-lass:compile-lass-file
                  (asdf:system-relative-pathname "cl-blog" "theme/brutal.lass")))))
+    (when content-width
+      (setf sheet (css:merge-stylesheets sheet (%content-width-stylesheet content-width))))
     (if documents
         (css:used-rules sheet (mapcar #'html:document-root documents))
         sheet)))

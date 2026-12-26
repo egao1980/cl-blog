@@ -124,18 +124,10 @@
  :padding 8px
  :vertical-align top)
 
-;; Wide tables (four columns or more). They may grow past the text column,
-;; centred on it, as far as the window allows; in a narrow window they scroll.
+;; Wide tables (four columns or more); in a narrow window they scroll. For
+;; more room on a desktop a site sets content-width (theme/content-width.lass).
 ("table:has(tr > :nth-child(4)) th"
  :white-space nowrap)
-
-(:media "(min-width: 801px)"
- ("article > table:has(tr > :nth-child(4))"
-  :width max-content
-  :min-width 100%
-  :max-width "min(100vw - 48px, 1200px)"
-  :margin-left 50%
-  :transform "translateX(-50%)"))
 
 ;; Text columns keep a readable width; [align] is a number column.
 (:media "(max-width: 800px)"
