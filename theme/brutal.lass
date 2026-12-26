@@ -45,10 +45,7 @@
  :display inline-block
  :max-width 100%)
 
-;; sanitize.css 13 resets nav lists inside :where() (no specificity), so
-;; engels' ul padding wins over it; the old site (sanitize 11) had none.
 ((nav ul)
- :padding 0
  :margin 0)
 
 ((nav a)
