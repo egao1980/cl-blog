@@ -56,7 +56,7 @@ cl-repo test             # the generator's tests
 
 `site.yaml` holds the title, domain, nav links, licence and extra per-tag feeds. `static/` is copied as is. Nav URLs without a scheme (`about.html`) are site-root relative.
 
-Tables with four or more columns grow past the text column when the window has room and scroll in a narrow one; there, columns with an alignment (`---:`, `<r>`) may shrink, others keep a minimum width.
+Pages are 736 px wide. `content-width: 1200` in `site.yaml` sets another width in pixels for everything on them; a smaller window still shrinks the page. A table with four or more columns scrolls in a narrow window, where columns with an alignment (`---:`, `<r>`) may shrink and the others keep a minimum width.
 
 ## Docs sites
 
@@ -88,7 +88,7 @@ Another repo builds its site with cl-blog from GHCR: an `.asd` with `:depends-on
 posts/           the posts (.md, .org)
 static/          copied into the site (images, the licence badge)
 site.yaml        site settings
-theme/           brutal.lass, the blog's rules on top of engels
+theme/           brutal.lass, the blog's rules on top of engels; content-width.lass
 src/             the generator: site, post, page, theme, feeds, build
 tests/           Rove tests (sites built in a memory filesystem)
 bin/build        cl-repo run → (cl-blog:build-site)

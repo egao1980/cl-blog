@@ -1,0 +1,15 @@
+;;;; content-width: added to brutal.lass when site.yaml sets it. The whole
+;;;; page takes the width --blog-content-width (src/theme.lisp): text,
+;;;; tables, code and the header's text share their left and right edges.
+
+;; engels pads main by 16px a side.
+(main
+ :max-width "calc(var(--blog-content-width) + 32px)")
+
+(:media "(min-width: 601px)"
+ ((body > header)
+  :padding "0 max(16px, (100% - var(--blog-content-width)) / 2)"
+  :background "var(--blog-band)")
+ ;; the title ends with half an em of letter spacing
+ ((body > header > h1)
+  :margin-right -0.5em))

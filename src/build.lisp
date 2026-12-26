@@ -104,7 +104,8 @@
             (append
              (mapcar (lambda (d) (cons (car d) (html:serialize (cdr d)))) documents)
              (list (cons "css/style.css"
-                         (css:write-stylesheet (site-stylesheet (mapcar #'cdr documents))
+                         (css:write-stylesheet (site-stylesheet :documents (mapcar #'cdr documents)
+                                                                :content-width (site-content-width site))
                                                :pretty nil))
                    (cons "rss.xml" (rss-feed site feed-posts "rss.xml" :sources sources))
                    (cons "atom.xml" (atom-feed site feed-posts "atom.xml" :sources sources)))
@@ -141,7 +142,8 @@
     (append
      (mapcar (lambda (d) (cons (car d) (html:serialize (cdr d)))) documents)
      (list (cons "css/style.css"
-                 (css:write-stylesheet (site-stylesheet (mapcar #'cdr documents)) :pretty nil))
+                 (css:write-stylesheet (site-stylesheet :documents (mapcar #'cdr documents)
+                                                        :content-width (site-content-width site)) :pretty nil))
            (cons "sitemap.xml"
                  (sitemap site (mapcar (lambda (d) (cons (car d) nil)) documents)))))))
 

@@ -30,4 +30,4 @@
    #:page-path #:page-format #:page-source-name #:page-slug #:page-title #:page-blocks
    #:page-description #:page-author #:page-email #:page-toc #:page-index-p #:page-url
    ;; building
-   #:render-site #:build-site #:site-stylesheet #:render-content))
+   #:render-site #:build-site #:site-stylesheet #:render-content #:site-content-width))

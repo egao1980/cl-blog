@@ -124,10 +124,24 @@
     (blog:build-site :root root)
     (let ((css (out "css/style.css")))
       (ok (has "th,td{padding:8px;vertical-align:top}" css) "names at the top of tall rows")
-      (ok (has "article>table:has(tr > :nth-child(4)){width:max-content" css)
-          "wide tables may leave the text column")
       (ok (has ":is(th, td):not([align]){min-width:7em}" css)
-          "text columns keep a width in a narrow window"))))
+          "text columns keep a width in a narrow window")
+      (ng (has "--blog-content-width" css) "the theme's own width"))))
+
+(deftest content-width
+  (with-site (root)
+    (write-files root *pages*)
+    (write-files root (list (cons "site.yaml" (nl *docs-yaml* "content-width: 1200"))))
+    (ok (eql 1200 (blog:site-content-width (blog:read-site root))))
+    (blog:build-site :root root)
+    (let ((css (out "css/style.css")))
+      (ok (has "--blog-content-width:1200px" css))
+      (ok (has "main{max-width:calc(var(--blog-content-width) + 32px)}" css)
+          "the whole page is wider")))
+  (dolist (bad '("0" "wide" "60.5"))
+    (with-site (root (cons "site.yaml" (nl "title: D" "author: A" "domain: https://x.y"
+                                           (format nil "content-width: ~A" bad))))
+      (ok (signals (blog:read-site root) 'blog:invalid-site) bad))))
 
 (deftest docs-read-pages
   (with-site (root)
