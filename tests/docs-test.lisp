@@ -118,6 +118,17 @@
       (ok (has "<loc>https://example.org/docs/requests.html</loc>" sitemap))
       (ok (xml:decode sitemap) "sitemap.xml is well-formed XML"))))
 
+(deftest docs-table-css
+  (with-site (root)
+    (write-files root *pages*)
+    (blog:build-site :root root)
+    (let ((css (out "css/style.css")))
+      (ok (has "th,td{padding:8px;vertical-align:top}" css) "names at the top of tall rows")
+      (ok (has "article>table:has(tr > :nth-child(4)){width:max-content" css)
+          "wide tables may leave the text column")
+      (ok (has ":is(th, td):not([align]){min-width:7em}" css)
+          "text columns keep a width in a narrow window"))))
+
 (deftest docs-read-pages
   (with-site (root)
     (write-files root *pages*)

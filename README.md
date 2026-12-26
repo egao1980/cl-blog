@@ -56,6 +56,8 @@ cl-repo test             # the generator's tests
 
 `site.yaml` holds the title, domain, nav links, licence and extra per-tag feeds. `static/` is copied as is. Nav URLs without a scheme (`about.html`) are site-root relative.
 
+Tables with four or more columns grow past the text column when the window has room and scroll in a narrow one; there, columns with an alignment (`---:`, `<r>`) may shrink, others keep a minimum width.
+
 ## Docs sites
 
 `kind: docs` in `site.yaml` builds a set of pages instead of a blog: no dates, tags, feeds or numbered index pages. [python-to-cl](https://github.com/egao1980/python-to-cl) is one.
