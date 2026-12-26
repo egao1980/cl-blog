@@ -39,7 +39,11 @@
  :padding 1em
  :background "var(--blog-band)")
 
-(a :display inline-block)
+;; An inline-block is as wide as its longest word: a long URL would widen
+;; a phone's page.
+(a
+ :display inline-block
+ :max-width 100%)
 
 ;; sanitize.css 13 resets nav lists inside :where() (no specificity), so
 ;; engels' ul padding wins over it; the old site (sanitize 11) had none.
@@ -115,6 +119,36 @@
 (((article > nav) ul ul)
  :padding-left 1.5em)
 
+;; Tables: a row's name stays at the top of a tall row.
+((:or th td)
+ :padding 8px
+ :vertical-align top)
+
+;; Wide tables (four columns or more). They may grow past the text column,
+;; centred on it, as far as the window allows; in a narrow window they scroll.
+("table:has(tr > :nth-child(4)) th"
+ :white-space nowrap)
+
+(:media "(min-width: 801px)"
+ ("article > table:has(tr > :nth-child(4))"
+  :width max-content
+  :min-width 100%
+  :max-width "min(100vw - 48px, 1200px)"
+  :margin-left 50%
+  :transform "translateX(-50%)"))
+
+;; Text columns keep a readable width; [align] is a number column.
+(:media "(max-width: 800px)"
+ ("table:has(tr > :nth-child(4))"
+  :display block
+  :overflow-x auto)
+ ("table:has(tr > :nth-child(4)) th[align]"
+  :white-space normal)
+ ("table:has(tr > :nth-child(4)) :is(th, td):not([align])"
+  :min-width 7em)
+ ("table:has(tr > :nth-child(4)) :is(th, td):nth-child(n+3):not([align])"
+  :min-width 10em))
+
 (:media "(max-width: 600px)"
  ((body > header)
   :grid-template-columns 1fr)
@@ -125,7 +159,7 @@
   :font-size 24px
   :letter-spacing 0.3em
   :overflow-wrap anywhere)
- ;; wide tables scroll instead of widening the page
+ ;; tables scroll instead of widening the page
  (table
   :display block
   :overflow-x auto))

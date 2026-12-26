@@ -1,5 +1,5 @@
 (defsystem "cl-blog"
-  :version "1.1.1"
+  :version "1.2.0"
   :description "A static blog and docs site generator on the cl-stack: markdown / org posts or pages, the brutal theme on engels, highlighted code, RSS / Atom / sitemap"
   :author "Nikolai Matiushev"
   :license "MIT"
