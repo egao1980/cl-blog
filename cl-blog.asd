@@ -1,5 +1,5 @@
 (defsystem "cl-blog"
-  :version "1.3.0"
+  :version "1.3.1"
   :description "A static blog and docs site generator on the cl-stack: markdown / org posts or pages, the brutal theme on engels, highlighted code, RSS / Atom / sitemap"
   :author "Nikolai Matiushev"
   :license "MIT"
@@ -10,7 +10,7 @@
                (:version "html-protocol" "0.1.1")
                (:version "css-protocol" "0.1.0")
                (:version "css-backend-lass" "0.1.0")
-               (:version "engels" "0.2.1")
+               (:version "engels" "0.2.3")
                (:version "yaml-protocol" "0.2.1")
                "xml-backend-native"
                "datetime-protocol"
