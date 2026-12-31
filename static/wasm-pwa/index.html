@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Departures</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#1f3a5f">
+<style>
+  body { font: 16px/1.45 system-ui, sans-serif; margin: 1.5rem auto; max-width: 38rem; padding: 0 1rem; color: #1b1f24; background: #fff; }
+  p { color: #57606a; }
+  code, pre { font: 14px/1.45 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
+  #notice { border: 1px solid #cf222e; background: #fff1f0; border-radius: 6px; padding: .8rem 1rem; margin: 1rem 0; }
+  #notice code { display: block; margin: .4rem 0; }
+  #update { border: 1px solid #0969da; background: #ddf4ff; color: #1b1f24; border-radius: 6px; padding: .6rem 1rem; }
+  /* What dom-view.js draws. */
+  #app { min-height: 24rem; }
+  .ui-window { border: 1px solid #d0d7de; border-radius: 8px; overflow: hidden; }
+  .ui-title { background: #1f3a5f; color: #fff; padding: .5rem 1rem; font-size: 1.2rem; }
+  .ui-body { padding: 1rem; display: flex; flex-direction: column; gap: .6rem; align-items: stretch; }
+  .ui-body > .ui-text:first-child { font-weight: 600; }
+  .ui-item-list { border-top: 1px solid #d8dee4; }
+  .ui-item-list > .ui-stack { border-bottom: 1px solid #d8dee4; padding: .45rem 0; }
+  .ui-item-list .ui-text { flex: 1; }
+  .ui-item-list .ui-text:nth-child(2) { flex: 2; font-weight: 600; }
+  .ui-button { font: inherit; align-self: start; padding: .4rem 1.2rem; border: 0; border-radius: 6px; background: #1f3a5f; color: #fff; cursor: pointer; }
+  .ui-button:disabled { background: #6e7781; cursor: default; }
+  .ui-code-block { margin: 0; padding: .6rem .8rem; background: #fff1f0; color: #a40e26; border-radius: 6px; white-space: pre-wrap; }
+  .ui-node[hidden] { display: none; }
+</style>
+</head>
+<body>
+<div id="notice" role="alert" hidden></div>
+<p id="update" role="status" hidden>A new version is ready. It starts when all tabs and windows of this application have been closed.</p>
+<div id="app" aria-live="polite"></div>
+<section id="host">
+<p><strong>What you are seeing.</strong> The program behind this page, its user interface included, is a Common Lisp image in a web worker. It fetched the board from this site and stored it in your browser. The departures are invented.</p>
+<p><strong>This site only serves files, so the board is always edition 1.</strong> Refresh fetches the document again and gets the same one. (With the demo's own server every answer is a new edition.) What does change is the line below the edition:</p>
+<ul>
+<li>Reload the page: it shows the copy stored in this browser, and does not ask for the board.</li>
+<li>Turn the network off and reload: the application still starts, from its service worker's cache. Refresh then shows the condition that Lisp got.</li>
+</ul>
+<p><a href="https://github.com/egao1980/cl-stack-demos/tree/main/harness/web-worker-pwa">Source, and the version with a server</a> · <a href="../posts/lisp-in-a-web-worker.html">The post about it</a></p>
+</section>
+<p id="stats">starting the Lisp image…</p>
+<script src="wire-view.js"></script>
+<script src="dom-view.js"></script>
+<script>
+const pageStart = performance.now();
+const byId = (id) => document.getElementById(id);
+// What measure.js reads. boardMs: when a board was first on the page.
+window.results = { firstTreeMs: null, boardMs: null, memoryMiB: null, fromCache: false };
+
+function code(text) {
+  const element = document.createElement('code');
+  element.textContent = text;
+  return element;
+}
+function notice(...parts) {
+  byId('notice').replaceChildren(...parts);
+  byId('notice').hidden = false;
+}
+
+// The program and its user interface are in Lisp. This page is a view of it: it draws the
+// tree that comes over the wire and sends back what the person does.
+function startApplication() {
+  const worker = new Worker('worker.js');
+  const view = new WireView({ minor: 2, principal: 'page' });
+  let nextId = 1;
+  const channel = WireView.portChannel((text) =>
+    worker.postMessage(JSON.stringify({ kind: 'call', id: nextId++, op: 'wire', args: text })));
+
+  function drawn() {
+    const now = performance.now() - pageStart;
+    if (window.results.firstTreeMs === null && view.commit !== null) {
+      window.results.firstTreeMs = now;
+      byId('stats').textContent = `${window.results.fromCache ? 'Started from the service worker\u2019s cache' : 'Started from the server'}, in ${now.toFixed(0)} ms.`;
+      registerServiceWorker(); // not before: its downloads would compete with the start
+    }
+    if (byId('app').querySelector('.ui-text')?.textContent.startsWith('Edition')) window.results.boardMs ??= now;
+  }
+  worker.onmessage = ({ data }) => {
+    if ('wire' in data) {
+      channel.deliver(data.wire);
+      view.pump();
+      drawn();
+    } else if (data.failed) {
+      notice('The worker could not start or run the Lisp image: ', code(data.failed));
+    } else if (data.answer) {
+      const { ok, error } = JSON.parse(data.answer);
+      if (!ok) notice(code(`${error.name}: ${error.message}`));
+    } else if (data.ready) {
+      window.results.memoryMiB = data.ready.memoryMiB;
+    }
+  };
+  worker.onerror = (event) => notice('The worker did not load: ', code(event.message || 'worker.js or a file it loads is missing'));
+
+  worker.postMessage({ board: { url: new URL('api/departures.json', location.href).href } });
+  WireDom.mount(view, byId('app'));
+  view.connect(channel);
+}
+
+async function registerServiceWorker() {
+  if (!('serviceWorker' in navigator)) return;
+  const announce = () => { byId('update').hidden = false; };
+  try {
+    const registration = await navigator.serviceWorker.register('sw.js');
+    if (registration.waiting) announce();
+    registration.addEventListener('updatefound', () => {
+      const { installing } = registration;
+      const first = !registration.active;
+      installing.addEventListener('statechange', () => { if (installing.state === 'installed' && !first) announce(); });
+    });
+  } catch (error) {
+    byId('stats').append(' Nothing is kept for a start without the server: ', code(String(error)));
+  }
+}
+
+if (location.protocol === 'file:') {
+  notice('This page is opened as a file. A browser starts no web worker and no service worker from a file: the page has to come over HTTP. ',
+         'In the directory harness/web-worker-pwa of cl-stack-demos, after the build, run',
+         code('node web/serve.js work/out/site 8495'), 'and open', code('http://127.0.0.1:8495/'));
+  byId('stats').textContent = 'The Lisp image is not running.';
+} else {
+  window.results.fromCache = !!navigator.serviceWorker?.controller;
+  startApplication();
+}
+</script>
+</body>
+</html>
