@@ -1,0 +1,13 @@
+{
+  "name": "A ui-protocol app in a web worker",
+  "short_name": "Lisp to-do",
+  "description": "A to-do list written against ui-protocol, run by a Common Lisp image (Miser) in WebAssembly in a web worker. No server.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1f3a5f",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

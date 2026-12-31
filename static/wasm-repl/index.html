@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A one-line Common Lisp REPL in a web worker</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#1f3a5f">
+<style>
+  body { font: 16px/1.45 system-ui, sans-serif; margin: 2rem auto; max-width: 46rem; padding: 0 1rem; color: #1b1f24; background: #fff; }
+  h1 { font-size: 1.4rem; margin-bottom: .2rem; }
+  p.sub { margin-top: 0; color: #57606a; }
+  form { display: flex; gap: .5rem; margin: 1rem 0 .4rem; }
+  input { flex: 1; font: 15px ui-monospace, Consolas, monospace; padding: .45rem .6rem; border: 1px solid #afb8c1; border-radius: 6px; }
+  button { font: inherit; padding: .45rem 1rem; border: 0; border-radius: 6px; background: #1f3a5f; color: #fff; cursor: pointer; }
+  #try { margin: 0 0 1rem; font-size: .9rem; color: #57606a; }
+  #try a { font: 13px ui-monospace, Consolas, monospace; margin-right: .8rem; white-space: nowrap; }
+  #log { list-style: none; padding: 0; margin: 0; }
+  #log li { border-top: 1px solid #d8dee4; padding: .5rem 0; }
+  #log code { font: 14px ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
+  #log .form { color: #57606a; }
+  #log .failed { color: #a40e26; }
+  #log .ms { float: right; color: #57606a; font-size: .85rem; }
+  #stats { color: #57606a; font-size: .9rem; min-height: 1.4rem; }
+  details { margin: 1.2rem 0; color: #3d444d; font-size: .95rem; }
+  details li { margin: .2rem 0; }
+</style>
+</head>
+<body>
+<h1>A one-line Common Lisp REPL in a web worker</h1>
+<p class="sub">No server behind this page. Each line is a message to a web worker that runs a Common Lisp image
+(<a href="https://github.com/coalton-lang/miser">Miser</a>) in WebAssembly, and the answer is a message back.</p>
+<form id="call">
+  <input id="form" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="A Lisp form">
+  <button>Eval</button>
+</form>
+<p id="try">Try:</p>
+<p id="stats">starting the worker…</p>
+<ul id="log"></ul>
+<details open>
+<summary>What works here, and what does not</summary>
+<ul>
+  <li><strong>Works:</strong> one form per line, read and evaluated in the image; what it prints and every value it returns come back.
+      <code>defun</code>, <code>defvar</code>, <code>defmacro</code>, <code>defclass</code> and <code>defmethod</code> work, and what you define stays while the page is open.
+      Bignums, ratios, <code>format</code>, hash tables, strings in Unicode. An error answers with its condition, and the worker goes on.</li>
+  <li><strong>Does not:</strong> no debugger and no restarts (the condition is printed, the call is over). One form per call; <code>#.</code> is off.
+      The image is the interpreter (no JIT in WebAssembly), so heavy computation is slow, and a loop that does not end blocks the worker: reload the page.
+      No threads, no sockets, no programs, no libraries beyond the language in this world. Files live in memory only. A reload starts a fresh image.</li>
+  <li><strong>Offline:</strong> after the first visit a service worker has every file; the page starts with no network and can be installed as an app.</li>
+</ul>
+</details>
+<script>
+const pageStart = performance.now();
+const WORLD = 'repl.mir.gz';
+const firstRequest = '(hello "page")';
+const EXAMPLES = ['(expt 2 200)', '(defun fact (n) (if (< n 2) 1 (* n (fact (1- n)))))', '(fact 30)',
+  '(format t "~r~%" 1234567)', '(loop for i below 5 collect (* i i))', '(car 1)'];
+document.getElementById('form').value = firstRequest;
+const worker = new Worker('worker.js');
+const pending = new Map();
+let nextId = 1;
+// What the measuring script reads.
+window.results = { calls: [], firstAnswerMs: null, boot: null, memoryMiB: null, serviceWorker: false };
+
+worker.onmessage = (event) => {
+  const message = event.data;
+  if (message.log !== undefined) { console.log('[lisp]', message.log); return; }
+  const entry = pending.get(message.id);
+  pending.delete(message.id);
+  entry(message);
+};
+
+function call(form) {
+  return new Promise((resolve) => {
+    const id = nextId++;
+    const sent = performance.now();
+    pending.set(id, (message) => resolve({ ...message, form, roundTripMs: performance.now() - sent }));
+    worker.postMessage({ id, request: form, world: WORLD });
+  });
+}
+
+function show(answer) {
+  const item = document.createElement('li');
+  const ms = document.createElement('span');
+  ms.className = 'ms';
+  ms.textContent = answer.roundTripMs.toFixed(1) + ' ms';
+  const form = document.createElement('code');
+  form.className = 'form';
+  form.textContent = answer.form + '\n';
+  const value = document.createElement('code');
+  const text = answer.error ? 'worker error: ' + answer.error : answer.response;
+  if (answer.error || text.startsWith('error ')) value.className = 'failed';
+  value.textContent = text.replace(/^ok /, '');
+  item.append(ms, form, value);
+  document.getElementById('log').prepend(item);
+}
+
+async function run(form) {
+  const answer = await call(form);
+  if (window.results.firstAnswerMs === null) {
+    window.results.firstAnswerMs = performance.now() - pageStart;
+    window.results.boot = answer.boot;
+  }
+  window.results.memoryMiB = answer.memoryMiB;
+  window.results.calls.push({ form, value: answer.response, error: answer.error, lispMs: answer.ms, roundTripMs: answer.roundTripMs });
+  show(answer);
+  document.getElementById('stats').textContent =
+    'first answer ' + window.results.firstAnswerMs.toFixed(0) + ' ms after page start · WebAssembly memory ' +
+    (answer.memoryMiB || 0).toFixed(1) + ' MiB · ' + (navigator.serviceWorker && navigator.serviceWorker.controller ? 'served by the service worker' : 'served by the network');
+  document.title = 'answered ' + window.results.calls.length;
+}
+
+document.getElementById('call').addEventListener('submit', (event) => {
+  event.preventDefault();
+  run(document.getElementById('form').value);
+});
+for (const example of EXAMPLES) {
+  const link = document.createElement('a');
+  link.href = '#';
+  link.textContent = example;
+  link.addEventListener('click', (event) => {
+    event.preventDefault();
+    document.getElementById('form').value = example;
+    run(example);
+  });
+  document.getElementById('try').append(link);
+}
+
+if ('serviceWorker' in navigator) {
+  window.results.serviceWorker = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js');
+}
+run(firstRequest);
+</script>
+</body>
+</html>

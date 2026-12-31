@@ -1,0 +1,13 @@
+{
+  "name": "A one-line Common Lisp REPL in a web worker",
+  "short_name": "Lisp REPL",
+  "description": "A Common Lisp image (Miser) in WebAssembly, in a web worker: one form in, its values out. No server.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1f3a5f",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
