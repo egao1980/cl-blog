@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A ui-protocol app in a web worker</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#1f3a5f">
+<style>
+  body { font: 16px/1.45 system-ui, sans-serif; margin: 2rem auto; max-width: 46rem; padding: 0 1rem; color: #1b1f24; background: #fff; }
+  h1 { font-size: 1.4rem; margin-bottom: .2rem; }
+  p.sub { margin-top: 0; color: #57606a; }
+  #stats { color: #57606a; font-size: .9rem; min-height: 1.4rem; }
+  #problem { color: #a40e26; font-size: .9rem; white-space: pre-wrap; }
+  /* What dom-view.js draws. */
+  #app { margin: 1rem 0; min-height: 14rem; }
+  #app[data-link="connecting"]::before, #app[data-link="away"]::before { content: 'loading the image…'; color: #57606a; }
+  .ui-window { border: 1px solid #d0d7de; border-radius: 8px; overflow: hidden; }
+  .ui-title { background: #1f3a5f; color: #fff; padding: .4rem .8rem; font-size: .9rem; }
+  .ui-body { padding: 1rem; display: flex; flex-direction: column; gap: .75rem; }
+  .ui-heading[data-level="1"] { font-size: 1.3rem; font-weight: 600; }
+  .ui-heading { font-weight: 600; }
+  .ui-stack { align-items: baseline; }
+  .ui-stack[style*="column"] { align-items: stretch; }
+  .ui-field { display: flex; gap: .5rem; align-items: baseline; flex: 1; }
+  .ui-text-input input { flex: 1; font: inherit; padding: .4rem .6rem; border: 1px solid #afb8c1; border-radius: 6px; min-width: 6rem; }
+  .ui-text-input .ui-label { color: #57606a; font-size: .9rem; white-space: nowrap; }
+  .ui-check input:checked + .ui-label { text-decoration: line-through; color: #57606a; }
+  .ui-error { color: #a40e26; font-size: .85rem; }
+  .ui-progress progress { flex: 1; }
+  .ui-progress .ui-label { color: #57606a; font-size: .9rem; }
+  .ui-button { font: inherit; padding: .35rem .9rem; border: 0; border-radius: 6px; background: #1f3a5f; color: #fff; cursor: pointer; white-space: nowrap; }
+  .ui-button:disabled { background: #afb8c1; cursor: default; }
+  .ui-text { color: #3d444d; }
+  .ui-unknown { border: 1px dashed #afb8c1; padding: .3rem; }
+  .ui-unknown-class { font-size: .75rem; color: #57606a; }
+  h2 { font-size: 1rem; margin: 1.5rem 0 .3rem; }
+  #wire { font: 12px/1.4 ui-monospace, Consolas, monospace; background: #f6f8fa; border-radius: 6px; padding: .6rem; height: 13rem; overflow: auto; margin: 0; white-space: pre-wrap; word-break: break-all; }
+  #wire .out { color: #0550ae; }
+  #wire .in { color: #1a7f37; }
+  details { margin: 1.2rem 0; color: #3d444d; font-size: .95rem; }
+  details li { margin: .2rem 0; }
+</style>
+</head>
+<body>
+<h1>A ui-protocol app in a web worker</h1>
+<p class="sub">No server behind this page. The to-do list below is a Common Lisp program written against
+<a href="https://github.com/egao1980/ui-protocol">ui-protocol</a>. It runs in a web worker, in a Lisp image
+(<a href="https://github.com/coalton-lang/miser">Miser</a>) compiled to WebAssembly. This page only draws the tree
+the program sends and sends back what you do.</p>
+<div id="app" data-link="connecting"></div>
+<p id="stats">starting the worker…</p>
+<p id="problem" hidden></p>
+<h2>The wire</h2>
+<pre id="wire" aria-label="The messages between the page and the worker"></pre>
+<details open>
+<summary>What this is, and what it does not do yet</summary>
+<ul>
+  <li><strong>The Lisp side</strong> is a ui-protocol program (a model, an update function, a view function) on a headless run,
+      behind the run end of <a href="https://github.com/egao1980/ui-wire">ui-wire</a>. Each click or keystroke is an event with an id;
+      the run judges it, commits, and sends the changes of the tree as a frame. Nothing is computed in this page.</li>
+  <li><strong>The page</strong> is a view end of the wire in JavaScript (about 600 lines) and a DOM drawer for a part of
+      ui-protocol's vocabulary: window, stack, text, heading, button, text input, checkbox, progress and a few more.
+      It passes the conformance scripts of ui-wire for a view end; what it cannot draw yet (tables, trees, menus, dialogs,
+      tabs, layout rectangles) is shown as a plain box.</li>
+  <li><strong>Not yet:</strong> no threads and no timers in the image (the run is stepped once per message), no sockets,
+      nothing is stored: a reload starts with the list as it was built. The image is an interpreter, so each event takes
+      some milliseconds (see the line above).</li>
+  <li><strong>Offline:</strong> after the first visit a service worker has every file; the page starts with no network and can be installed as an app.</li>
+</ul>
+</details>
+<script src="wire-view.js"></script>
+<script src="dom-view.js"></script>
+<script>
+const pageStart = performance.now();
+const WORLD = 'todo.mir.gz';
+const worker = new Worker('worker.js');
+const pending = new Map();
+let nextId = 1;
+// What the measuring script reads.
+window.results = { calls: [], firstTreeMs: null, boot: null, memoryMiB: null, serviceWorker: false, commit: null, problem: null };
+
+worker.onmessage = (event) => {
+  const message = event.data;
+  if (message.log !== undefined) { console.log('[lisp]', message.log); return; }
+  const entry = pending.get(message.id);
+  pending.delete(message.id);
+  entry(message);
+};
+function call(request) {
+  return new Promise((resolve) => {
+    const id = nextId++;
+    const sent = performance.now();
+    pending.set(id, (message) => resolve({ ...message, roundTripMs: performance.now() - sent }));
+    worker.postMessage({ id, request, world: WORLD });
+  });
+}
+
+function problem(text) {
+  window.results.problem = text;
+  const line = document.getElementById('problem');
+  line.textContent = text;
+  line.hidden = false;
+}
+function logWire(direction, text) {
+  const log = document.getElementById('wire');
+  const line = document.createElement('div');
+  line.className = direction;
+  line.textContent = (direction === 'out' ? 'page → lisp  ' : 'lisp → page  ') + (text.length > 260 ? text.slice(0, 260) + ' … (' + text.length + ' characters)' : text);
+  log.append(line);
+  while (log.children.length > 200) log.firstChild.remove();
+  log.scrollTop = log.scrollHeight;
+}
+
+// The view end. It reports what the user typed or ticked as the value it shows.
+const view = new WireView({
+  minor: 2, principal: 'page',
+  reports: [['ui-protocol:checkbox', 'change', 'checked'], ['ui-protocol:switch', 'change', 'checked'], ['change', 'value']],
+});
+// The channel: what the view says is posted to the worker, one call at a time;
+// what the Lisp side says comes back as the answer of that call.
+let outgoing = [];
+let busy = false;
+const channel = WireView.portChannel((text) => { outgoing.push(text); queueMicrotask(flush); });
+async function flush() {
+  if (busy || !outgoing.length) return;
+  busy = true;
+  const texts = outgoing;
+  outgoing = [];
+  texts.forEach((text) => logWire('out', text));
+  const answer = await call(texts.join('\n'));
+  busy = false;
+  if (answer.error) { problem('worker error: ' + answer.error); return; }
+  const lines = answer.response.split('\n').filter(Boolean);
+  for (const line of lines) {
+    if (line.startsWith('lisp-error ')) problem(line);
+    else { logWire('in', line); channel.deliver(line); }
+  }
+  if (answer.boot) window.results.boot = answer.boot;
+  window.results.memoryMiB = answer.memoryMiB;
+  window.results.calls.push({ sent: texts.map((t) => JSON.parse(t).type), lispMs: answer.ms, roundTripMs: answer.roundTripMs, received: lines.length });
+  view.pump();
+  if (window.results.firstTreeMs === null && view.commit !== null) window.results.firstTreeMs = performance.now() - pageStart;
+  window.results.commit = view.commit;
+  const refused = view.results.filter((r) => r.status === 'refused').pop();
+  document.getElementById('stats').textContent =
+    'first tree ' + (window.results.firstTreeMs || 0).toFixed(0) + ' ms after page start · commit ' + view.commit +
+    ' · last call ' + answer.ms.toFixed(1) + ' ms in Lisp · WebAssembly memory ' + (answer.memoryMiB || 0).toFixed(1) + ' MiB · ' +
+    (navigator.serviceWorker && navigator.serviceWorker.controller ? 'served by the service worker' : 'served by the network') +
+    (refused ? ' · last refusal: ' + (refused.text || refused.reason) : '');
+  document.title = 'commit ' + view.commit;
+  flush();
+}
+
+window.view = view;
+WireDom.mount(view, document.getElementById('app'));
+view.connect(channel);
+
+if ('serviceWorker' in navigator) {
+  window.results.serviceWorker = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js');
+}
+</script>
+</body>
+</html>
