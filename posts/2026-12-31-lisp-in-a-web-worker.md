@@ -9,6 +9,8 @@ Two pages to end the year with. Each one runs a Common Lisp image inside your br
 - [A one-line REPL](wasm-repl/): type a form, get its values.
 - [A to-do list written against ui-protocol](wasm-todo/): the program runs in the worker, the page only draws what it is told.
 
+**Updated 2026-12-31:** there is a third page now, [a departures board](wasm-pwa/) that fetches a document, keeps it in your browser and starts offline with it. [What was added](posts/lisp-in-a-web-worker.html#update-a-page-that-fetches-and-remembers) is below.
+
 <!--more-->
 
 ## How it works
@@ -63,6 +65,41 @@ For scale, from the study that came before these pages: a hello-world image is 0
 - **Files in memory only.** Nothing is stored. A reload starts a fresh image, and the to-do list forgets what you added.
 
 So this is not a way to run a server-side Lisp application in a tab. It is enough for a tool that answers from its own image: a REPL, a calculator, a form with rules behind it, a document that computes.
+
+## Update: a page that fetches and remembers
+
+[Open the departures board](wasm-pwa/). The two pages above talk to nobody and forget everything. This one does a bit more of what an application does: it fetches a document over HTTP, stores it in a file, shows the stored copy after a reload, and starts with the network off. The program and its user interface are again Lisp in the worker, drawn over ui-wire.
+
+Try it in this order:
+
+1. Open it. Nothing is stored yet, so it asks for the board and says "Fetched from the server and stored in this browser".
+2. Reload. It says "This is the copy stored in this browser", and did not ask for the board.
+3. Turn the network off and reload. It still starts. Press Refresh, and it shows the condition Lisp got, an `HTTP-CONNECTION-ERROR`, and keeps the board.
+
+One thing is different from the demo in the repository. There a small server numbers its answers, so each refresh brings a new edition. This blog only serves files, so here the board is always edition 1, and the page says so. The departures are invented in both.
+
+What is new underneath, all published:
+
+- **A bridge.** [js-bridge-protocol](https://github.com/egao1980/js-bridge-protocol) is the boundary between the image and JavaScript: a name and a JSON text go out, a JSON text comes back, and results that take time arrive as later messages. `js-bridge-backend-miser` connects it to the VM. That part needs changes to Miser that are in [a fork](https://github.com/egao1980/miser) and not upstream. Upstream has a JavaScript FFI under review.
+- **HTTP.** [http-backend-fetch](https://github.com/egao1980/http-backend-fetch) is a backend of http-protocol on the browser's `fetch`, so the program calls the same `send-async` as anywhere else. It has a cost: a body crosses the bridge as text or base64, and on this VM that takes about 1.2 to 2.8 seconds per megabyte. Fine for a small JSON document, not for a large download.
+- **Files that stay.** [web-worker-storage](https://github.com/egao1980/web-worker-storage) keeps one directory of the image's file system in the browser's origin private file system (OPFS). The program uses `open` and `with-open-file` as usual. One tab at a time has the storage, held by a Web Lock. A second tab still works, but stores nothing, and says so.
+- **The service worker.** It keeps the application's own files and nothing else: page, VM, world, scripts, icons. The board is not among them, so with no network Lisp gets a condition and not an old answer that looks new. A new build goes into a second cache beside the old one, and the page says a new version is ready. It starts once every tab of the old one is closed, so page, VM and world always come from the same build.
+
+Measured in headless Edge on my machine against the demo's local server, medians of 9:
+
+| | First answer of Lisp | The board is on the page |
+|---|---|---|
+| First visit | 413 ms | 447 ms, with the request |
+| Reload, from the service worker's cache | 490 ms | 490 ms, from the file |
+| Server stopped | 476 ms | 476 ms, from the file |
+
+The WebAssembly memory is 33 MiB. The first visit downloads 2.8 MB from this blog, nearly all of it the world (11.4 MB unpacked). GitHub Pages compresses with gzip, and only the file types it knows, so the world is gzipped beforehand and the worker unpacks it. A server with brotli sends 2.0 MB. On a real connection the first visit takes as long as the download does. The other two rows do not depend on it.
+
+Putting it on this blog found a mistake. GitHub Pages lets the browser keep every file for ten minutes, so without a network Refresh could have been answered from the browser's own cache, as if the server had replied. The request now says `Cache-Control: no-cache`.
+
+Not tested: Firefox and Safari, a full storage quota on this page, and installing it. Edge reports nothing that stands against installing, but I have not done it. The limits above still hold: one thread, no sockets, interpreter only. Octets over the bridge, drawing on a canvas and threads are being worked on.
+
+The code is in [harness/web-worker-pwa](https://github.com/egao1980/cl-stack-demos/tree/main/harness/web-worker-pwa). The longer notes are in the cl-stack docs: [the facade for such applications](https://github.com/egao1980/cl-stack/blob/main/docs/capabilities/web-worker.md), [the bridge](https://github.com/egao1980/cl-stack/blob/main/docs/capabilities/js-bridge.md), [fetch](https://github.com/egao1980/cl-stack/blob/main/docs/capabilities/http-protocol.md#in-a-web-worker-http-backend-fetch), [storage](https://github.com/egao1980/cl-stack/blob/main/docs/capabilities/web-worker-storage.md).
 
 ## Where the code is
 

@@ -1,0 +1,3 @@
+# The page adds where the document is: board.url.
+[storage]
+mount = "/board"
