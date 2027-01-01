@@ -79,6 +79,8 @@ From this blog the departures board downloads 2.8 MB, not 2.0. GitHub Pages comp
 
 The third page uses half the memory of the first two. They were built first, on a shim that reserved three 16 MiB stacks. The VM's own worker build reserves 4 MiB each.
 
+Update, 1 January 2027: I rebuilt the first two pages on the VM's own worker build. The REPL now takes 24 MiB. The to-do list starts at 30 MiB and grows to about 36 as you use it.
+
 For scale: a hello-world image is 0.79 MB with brotli and answers in 135 ms cold. An unstripped world with ten cl-stack libraries, ASDF and the compiler is 4.7 MB and answers in 473 ms.
 
 ## What does not work
