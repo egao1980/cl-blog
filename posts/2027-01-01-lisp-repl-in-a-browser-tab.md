@@ -4,7 +4,7 @@ date: 2027-01-01 11:05
 tags: [lisp, cl-stack, wasm]
 ---
 
-I wanted a Lisp I can open on any machine without installing anything, my phone included. So here is one: [open the REPL](/cl-blog/wasm-lisp-repl/).
+I wanted a Lisp I can open on any machine without installing anything, my phone included. So here is one: [open the REPL](wasm-lisp-repl/).
 
 It is a whole Common Lisp image, Miser compiled to WebAssembly, running in a web worker. The compiler is in there too. You can define functions, macros and classes, and they stay for the next form. There is no server behind the page. After the first visit it starts offline, and you can install it like an app.
 
