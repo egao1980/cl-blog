@@ -3,7 +3,7 @@
 //
 //   importScripts('miser-worker.js', 'js/js-bridge.js', 'js/web-worker.js');
 //   jsBridge.register('page.title', () => title);
-//   const miser = jsBridge.attach(await createMiser({ hostFunctions: jsBridge.hostFunctions }));
+//   const miser = await createMiser(jsBridge.vmOptions({ print: console.log }));
 //   miser.boot(world);
 //   jsBridge.connect((text) => miser.call('my-app:entry', text));
 //
@@ -21,8 +21,9 @@
 // jsBridge.withOctets(value, [bytes, ...]) as the returned value sends octets along with it.
 //
 // Octets are copied between Lisp's vectors and arrays of JavaScript, straight from and to
-// the VM's memory, which is what attach is for. call.octets belong to the function. What it
-// sends must stay as it is until Lisp has it. Without attach octets travel as base64.
+// the VM's memory, which the bridge has from vmOptions, or from attach(miser) when the VM
+// was made without it. call.octets belong to the function. What it sends must stay as it is
+// until Lisp has it. Without a VM octets travel as base64, and the bridge warns once.
 //
 // A promise it returns is the last result. { async: true } marks a function whose
 // results only come later: a synchronous js-call of it fails, and a plain return value
@@ -70,6 +71,7 @@
     #scheduled = false;
     #deliver = null;
     #vm = null;             // whose HEAPU8 is the memory. It is another one after each growth
+    #warned = false;        // that octets go as base64
     #parcels = new Map();   // parcel -> [Uint8Array]: the octets Lisp was told of, to take
     #lastParcel = 0;
 
@@ -91,7 +93,15 @@
       },
     };
 
-    // Let octets go straight from and to the memory of MISER, a VM. Return MISER.
+    // OPTIONS for createMiser, with the host functions of the bridge. createMiser makes the
+    // object it is given the VM, so the bridge has the VM's memory from here on.
+    vmOptions(options = {}) {
+      this.#vm = { ...options, hostFunctions: { ...options.hostFunctions, ...this.hostFunctions } };
+      return this.#vm;
+    }
+
+    // Let octets go straight from and to the memory of MISER, a VM that was made without
+    // vmOptions. Return MISER.
     attach(miser) {
       if (!(miser?.HEAPU8 instanceof Uint8Array)) {
         throw new TypeError('not a VM that shows its memory as HEAPU8');
@@ -133,6 +143,18 @@
       return [...this.#open.keys()];
     }
 
+    // Can octets go straight from and to the VM's memory?
+    get #direct() {
+      return this.#vm?.HEAPU8 instanceof Uint8Array;
+    }
+
+    // OCTETS, an array of Uint8Array or of base64, go as base64: say so, the first time.
+    #warnOfBase64(octets) {
+      if (this.#warned || !octets.some((each) => each.length > 0)) return;
+      this.#warned = true;
+      console.warn('js-bridge: octets cross as base64, which is slow; make the VM with createMiser(jsBridge.vmOptions({ ... })) or call jsBridge.attach(miser)');
+    }
+
     #places(text) {
       const numbers = text === '' ? [] : text.split(' ').map(Number);
       return Array.from({ length: numbers.length / 2 }, (_, i) => [numbers[2 * i], numbers[2 * i + 1]]);
@@ -154,7 +176,10 @@
       if (!Array.isArray(given)) throw new TypeError('octets are an array of Uint8Array');
       const octets = given.map(asOctets);
       if (octets.length === 0) return { text: JSON.stringify(envelope), octets };
-      if (!this.#vm) return { text: JSON.stringify({ ...envelope, octets: octets.map(toBase64) }), octets: [] };
+      if (!this.#direct) {
+        this.#warnOfBase64(octets);
+        return { text: JSON.stringify({ ...envelope, octets: octets.map(toBase64) }), octets: [] };
+      }
       const parcel = ++this.#lastParcel;
       const text = JSON.stringify({ ...envelope, octets: { parcel, lengths: octets.map((bytes) => bytes.length) } });
       return { text, parcel, octets };
@@ -168,6 +193,7 @@
           throw new Error('The request is not a JSON object.');
         }
         id = request.id;
+        if (request.octets) this.#warnOfBase64(request.octets);
         const result = this.#call(request.fn, request.args ?? null, id,
           octets ?? (request.octets ?? []).map(fromBase64));
         const [value, given] = result instanceof WithOctets ? [result.value, result.octets] : [result];
@@ -185,7 +211,7 @@
         return [...this.#functions.keys()];
       }
       if (name === 'bridge.octets') { // does Lisp give and take addresses?
-        return this.#vm !== null;
+        return this.#direct;
       }
       if (name === 'bridge.cancel') {
         this.#drop(args.id);

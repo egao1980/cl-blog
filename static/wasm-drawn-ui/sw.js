@@ -1,4 +1,4 @@
-const BUILD = {"name":"drawn-ui","digest":"c30fb9cc99fbc402","files":["app.mir.gz","config/app.toml","favicon.ico","icons/icon-192.png","icons/icon-512.png","icons/maskable-512.png","index.html","js/html-canvas.js","js/http-fetch.js","js/js-bridge.js","js/late-answers.js","js/modules.js","js/rendered-ui.js","js/web-worker-storage.js","js/web-worker.js","manifest.webmanifest","miser-worker.js","miser-worker.wasm","page.js","pwa.js","style.css","worker-ui.js","worker.js"]};
+const BUILD = {"name":"drawn-ui","digest":"d04a6de855b84267","files":["app.mir.gz","config/app.toml","favicon.ico","icons/icon-192.png","icons/icon-512.png","icons/maskable-512.png","index.html","js/html-canvas.js","js/http-fetch.js","js/js-bridge.js","js/late-answers.js","js/modules.js","js/rendered-ui.js","js/web-worker-storage.js","js/web-worker.js","manifest.webmanifest","miser-worker.js","miser-worker.wasm","page.js","pwa.js","style.css","worker-ui.js","worker.js"]};
 
 // sw.js -- The service worker: it answers for the application's own files from a cache, so
 // the application starts with no network. Every other request it leaves to the browser.

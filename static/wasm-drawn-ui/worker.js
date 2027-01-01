@@ -1,4 +1,4 @@
-const APP = {"scripts":["miser-worker.js","js/modules.js","worker-ui.js"],"world":"app.mir.gz","configuration":["config/app.toml"],"start":"web-worker-drawn-ui:start","entry":"web-worker-drawn-ui:entry","save":null,"build":"9b4f0fd5258feb14","threads":null};
+const APP = {"scripts":["miser-worker.js","js/modules.js","worker-ui.js"],"world":"app.mir.gz","configuration":["config/app.toml"],"start":"web-worker-drawn-ui:start","entry":"web-worker-drawn-ui:entry","save":null,"build":"894f5c1817d186bd","threads":null};
 
 // worker.js -- The Lisp side of the page: a web worker with Miser's virtual machine and the
 // application's world. app-package-backend-pwa writes APP, above these lines.
