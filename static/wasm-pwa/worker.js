@@ -24,7 +24,7 @@ async function start(config) {
       print: (line) => console.log(line),
       printErr: (line) => console.error(line),
       hostFunctions: jsBridge.hostFunctions,
-    }),
+    }).then((vm) => jsBridge.attach(vm)), // bodies go straight to and from the VM's memory
     bytes(WORLD),
     bytes('app.toml'),
     webWorkerStorage.prepare(),
@@ -32,9 +32,10 @@ async function start(config) {
   webWorkerStorage.attach(miser.FS);
   miser.FS.writeFile('/app.toml', settings);
   miser.boot(world);
-  miser.call('web-worker-board:start', '/app.toml'); // mounts the storage
+  // Mounts the storage. Returns how octets cross the bridge: native, or base64 without attach.
+  const octets = miser.call('web-worker-board:start', '/app.toml');
   jsBridge.connect((text) => miser.call('web-worker-board:entry', text));
-  postMessage({ ready: { memoryMiB: miser.HEAPU8 ? miser.HEAPU8.length / 1048576 : null } });
+  postMessage({ ready: { octets, memoryMiB: miser.HEAPU8 ? miser.HEAPU8.length / 1048576 : null } });
   return miser;
 }
 

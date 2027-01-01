@@ -6,7 +6,7 @@
 // sw.js. The browser installs it beside the one in use, with a cache of its own, and starts
 // it when no page of the application is open any more; the old cache is deleted then.
 const PREFIX = 'web-worker-pwa-';
-const CACHE = `${PREFIX}29d2e9ef4c84`;
+const CACHE = `${PREFIX}7ab61ec82f73`;
 const FILES = ['./', 'app.mir.gz','app.toml','dom-view.js','icon-192.png','icon-512.png','index.html','js/http-fetch.js','js/js-bridge.js','js/modules.js','js/web-worker-storage.js','js/web-worker.js','manifest.webmanifest','miser-worker.js','miser-worker.wasm','wire-view.js','worker.js'];
 const URLS = new Set(FILES.map((name) => new URL(name, self.location).href));
 
