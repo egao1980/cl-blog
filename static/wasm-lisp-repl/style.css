@@ -32,4 +32,13 @@ button:disabled { background: #6e7781; cursor: default; }
 .ui-field input { flex: 1; min-width: 6rem; font: 16px ui-monospace, Menlo, Consolas, monospace; padding: .35rem .5rem; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: inherit; }
 .ui-stack:has(> .ui-heading) > .ui-field { flex: none; flex-wrap: wrap; }
 .ui-label { font: 14px ui-monospace, Menlo, Consolas, monospace; color: var(--quiet); }
-.ui-body > .ui-stack:last-child .ui-button { background: transparent; color: inherit; border: 1px solid var(--line); font-size: .85rem; padding: .2rem .7rem; }
+/* The examples, and the saved image. */
+.ui-body > .ui-stack:nth-last-child(-n + 2) .ui-button { background: transparent; color: inherit; border: 1px solid var(--line); font-size: .85rem; padding: .2rem .7rem; }
+.ui-body > .ui-stack:last-child { flex-wrap: nowrap; border-top: 1px solid var(--line); padding-top: .5rem; }
+.ui-body > .ui-stack:last-child > .ui-text { color: var(--quiet); font-size: .85rem; }
+.ui-body > .ui-stack:last-child > .ui-text:nth-child(2) { color: #cf222e; }
+.ui-body > .ui-stack:last-child > .ui-stack { flex-wrap: wrap; }
+.ui-body > .ui-stack:last-child .ui-button:disabled { opacity: .5; }
+/* A small screen with the debugger open scrolls. */
+.ui-body { overflow-y: auto; }
+.ui-body > :not(.ui-item-list) { flex-shrink: 0; }

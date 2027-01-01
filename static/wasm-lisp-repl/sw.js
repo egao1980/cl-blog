@@ -1,4 +1,4 @@
-const BUILD = {"name":"lisp-repl","digest":"a7c19f268974cbd1","files":["app.mir.gz","favicon.ico","icons/icon-192.png","icons/icon-512.png","icons/maskable-512.png","index.html","js/dom-view.js","js/http-fetch.js","js/js-bridge.js","js/late-answers.js","js/modules.js","js/web-worker-storage.js","js/web-worker.js","js/wire-view.js","manifest.webmanifest","miser-worker.js","miser-worker.wasm","page.js","pwa.js","style.css","worker.js"]};
+const BUILD = {"name":"lisp-repl","digest":"b2b862c84ed0b1fd","files":["app.mir.gz","favicon.ico","icons/icon-192.png","icons/icon-512.png","icons/maskable-512.png","index.html","js/dom-view.js","js/http-fetch.js","js/js-bridge.js","js/late-answers.js","js/modules.js","js/web-worker-storage.js","js/web-worker.js","js/wire-view.js","manifest.webmanifest","miser-worker.js","miser-worker.wasm","page.js","pwa.js","style.css","worker.js"]};
 
 // sw.js -- The service worker: it answers for the application's own files from a cache, so
 // the application starts with no network. Every other request it leaves to the browser.
