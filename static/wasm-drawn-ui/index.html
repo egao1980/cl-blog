@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Widgets drawn by Lisp</title>
+<meta name="description" content="Buttons, text fields and lists that Common Lisp draws on one canvas, in your browser">
+<meta name="theme-color" content="#1f3a5f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+<main>
+  <h1>Widgets drawn by Lisp</h1>
+  <p>Common Lisp draws everything in this box on one canvas: the buttons, the text fields, the lists. It runs in a web worker in this tab. There is no server behind it.</p>
+  <p id="bar">
+    <label>Program <select id="program" disabled><option>Loading…</option></select></label>
+    <button id="again" type="button" hidden>Start it again</button>
+  </p>
+  <div id="frame">
+    <div id="stage" tabindex="0" role="application" aria-label="A program with widgets drawn on a canvas. It is not accessible to screen readers yet."><canvas id="main" aria-hidden="true"></canvas></div>
+    <p id="status" role="status">Starting Lisp… The first visit loads about 4 MB.</p>
+  </div>
+  <p>Click or tap the widgets, and type in the text fields. Tab goes from one widget to the next, and out of the box after the last one. On a phone, dragging a finger does not scroll a long list yet: use its scroll bar.</p>
+  <p><strong>Not accessible yet.</strong> A screen reader finds one labelled canvas here and nothing in it. This <a href="../wasm-todo/">to-do list</a> is a Lisp program too, but it is made of ordinary page elements.</p>
+  <p>It is an early version, tested only in Chrome. <a href="https://github.com/egao1980/cl-stack-demos/tree/main/harness/web-worker-drawn-ui">Source</a></p>
+</main>
+<noscript><p>This page needs JavaScript and WebAssembly.</p></noscript>
+<script src="pwa.js"></script>
+<script src="js/rendered-ui.js"></script>
+<script src="page.js"></script>
+</html>
