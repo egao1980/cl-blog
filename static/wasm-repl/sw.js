@@ -3,14 +3,15 @@
 // CACHE name: its files are fetched on install, and the old cache is dropped
 // when the new worker takes over (on the next start of the app). Only caches of
 // this app are dropped: other pages of the same site have their own.
-// wasm-pages-repl, db934b073729 and 'icon.svg','index.html','manifest.webmanifest','miser.js','miser.wasm','repl.mir.gz','worker.js' are filled in by the build. Every URL is
+// wasm-pages-repl, dbf35fb05be9 and 'icon.svg','index.html','manifest.webmanifest','miser-worker.js','miser-worker.wasm','repl.mir.gz','worker.js' are filled in by the build. Every URL is
 // relative, so the app works under any path of a static host.
 const PREFIX = 'wasm-pages-repl-';
-const CACHE = PREFIX + 'db934b073729';
-const FILES = ['./', 'icon.svg','index.html','manifest.webmanifest','miser.js','miser.wasm','repl.mir.gz','worker.js'];
+const CACHE = PREFIX + 'dbf35fb05be9';
+const FILES = ['./', 'icon.svg','index.html','manifest.webmanifest','miser-worker.js','miser-worker.wasm','repl.mir.gz','worker.js'];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES)));
+  // no-cache: ask the server; the browser's own copy may be of the last build
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES.map((file) => new Request(file, { cache: 'no-cache' })))));
 });
 
 self.addEventListener('activate', (event) => {
