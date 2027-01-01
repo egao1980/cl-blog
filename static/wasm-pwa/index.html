@@ -51,7 +51,7 @@
 const pageStart = performance.now();
 const byId = (id) => document.getElementById(id);
 // What measure.js reads. boardMs: when a board was first on the page.
-window.results = { firstTreeMs: null, boardMs: null, memoryMiB: null, fromCache: false };
+window.results = { firstTreeMs: null, boardMs: null, memoryMiB: null, octets: null, fromCache: false };
 
 function code(text) {
   const element = document.createElement('code');
@@ -93,6 +93,7 @@ function startApplication() {
       if (!ok) notice(code(`${error.name}: ${error.message}`));
     } else if (data.ready) {
       window.results.memoryMiB = data.ready.memoryMiB;
+      window.results.octets = data.ready.octets;
     }
   };
   worker.onerror = (event) => notice('The worker did not load: ', code(event.message || 'worker.js or a file it loads is missing'));

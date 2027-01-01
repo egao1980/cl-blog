@@ -62,14 +62,14 @@ Putting it on this blog found a mistake. GitHub Pages lets the browser keep ever
 
 ## Numbers
 
-Measured on my machine in headless Edge, against a local static server. The scripts and the full output are in the demos.
+Measured on my machine in headless Edge, against a local static server. The scripts and the full output are in the demos. The departures column is from its second build, on the same machine, which had less other work that time.
 
 | | REPL | To-do | Departures |
 |---|---|---|---|
 | Download on the first visit | 1.17 MB | 2.28 MB | 2.0 MB |
-| First answer after page start, nothing cached | 120 ms | 484 ms | 413 ms |
-| The same from the service worker's cache | 89 ms | 389 ms | 490 ms |
-| The same with the server stopped | 84 ms | 410 ms | 476 ms |
+| First answer after page start, nothing cached | 120 ms | 484 ms | 291 ms |
+| The same from the service worker's cache | 89 ms | 389 ms | 316 ms |
+| The same with the server stopped | 84 ms | 410 ms | 307 ms |
 | WebAssembly memory | 66 MiB | 73 MiB | 33 MiB |
 | One call | 0.3 ms for `(+ 1 2)` | 20 ms for an event | |
 
@@ -92,7 +92,7 @@ So this is not a way to run a server-side Lisp application in a tab. It is enoug
 
 ## Since these pages were built
 
-Three more things were published after the pages went up. The pages do not use them yet.
+Three more things were published after the pages went up. The departures board now uses the first. The other two are not on these pages.
 
 - **Bytes.** A request or response body crossed the bridge as base64, over a second per megabyte. It now goes straight through the VM's memory: about 10 ms per megabyte.
 - **Threads.** The fork has a build of the VM with threads. Four threads are 3.4 times as fast as one at arithmetic. It needs a host that sends the cross-origin isolation headers, which GitHub Pages does not.

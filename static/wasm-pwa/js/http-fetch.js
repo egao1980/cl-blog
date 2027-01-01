@@ -5,11 +5,11 @@
 //   http.send             a synchronous XMLHttpRequest: the whole response
 //   http.fetch            fetch: the response as later results; canceled by call.signal
 //
-// A request is { method, url, headers: [[name, value]], body, credentials, timeoutMs,
-// readTimeoutMs, maxBody, stream }; null for what is not set. BODY is base64. A response
-// is { status, url, headers, body }, where a body is { text } when its bytes are UTF-8,
-// else { base64 }. With STREAM, http.fetch emits the response without a body, one
-// { body } for each chunk, and { end: true }.
+// A request is { method, url, headers: [[name, value]], credentials, timeoutMs,
+// readTimeoutMs, maxBody, stream }; null for what is not set. A response is { status, url,
+// headers }. Bodies are octets beside the value: a request's when it has one, a response's
+// when it is not empty. With STREAM, http.fetch emits the response without a body, one
+// result with octets for each chunk, and one without, { end: true }.
 //
 // A failure has one of these names; Lisp maps them to conditions: TimeoutError,
 // NetworkError, IncompleteResponse, ResponseTooLarge. Any other name is a request the
@@ -18,23 +18,6 @@
 
 (() => {
   const named = (name, message) => Object.assign(new Error(message), { name });
-
-  const strictUtf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
-
-  function encodeBody(bytes) {
-    try {
-      return { text: strictUtf8.decode(bytes) };
-    } catch {
-      let binary = '';
-      for (let i = 0; i < bytes.length; i += 0x8000) {
-        binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-      }
-      return { base64: btoa(binary) };
-    }
-  }
-
-  const decodeBody = (base64) =>
-    (base64 === null ? null : Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)));
 
   // Why a request got no response. A browser tells a script only that it failed.
   function networkError(error, url) {
@@ -54,7 +37,10 @@
     return headers.map(([name]) => name).filter((name) => !kept.has(name));
   });
 
-  jsBridge.register('http.send', ({ method, url, headers, body, credentials, timeoutMs, maxBody }) => {
+  // VALUE with BYTES beside it, unless there are none.
+  const withBody = (value, bytes) => jsBridge.withOctets(value, bytes.length ? [bytes] : []);
+
+  jsBridge.register('http.send', ({ method, url, headers, credentials, timeoutMs, maxBody }, { octets: [body] }) => {
     const xhr = new XMLHttpRequest();
     xhr.open(method, url, false);
     xhr.responseType = 'arraybuffer';
@@ -62,7 +48,7 @@
     xhr.withCredentials = credentials === 'include';
     for (const [name, value] of headers) xhr.setRequestHeader(name, value);
     try {
-      xhr.send(decodeBody(body));
+      xhr.send(body);
     } catch (error) {
       if (error.name === 'TimeoutError') throw timeoutError('the request took more than', timeoutMs);
       throw error.name === 'NetworkError' ? networkError(error, url) : error;
@@ -70,15 +56,14 @@
     const bytes = new Uint8Array(xhr.response ?? 0);
     if (maxBody !== null && bytes.length > maxBody) throw tooLarge(bytes.length);
     const lines = xhr.getAllResponseHeaders().split('\r\n').filter((line) => line !== '');
-    return {
+    return withBody({
       status: xhr.status,
       url: xhr.responseURL,
       headers: lines.map((line) => [line.slice(0, line.indexOf(':')), line.slice(line.indexOf(':') + 1).trim()]),
-      body: encodeBody(bytes),
-    };
+    }, bytes);
   });
 
-  async function run({ method, url, headers, body, credentials, timeoutMs, readTimeoutMs, maxBody, stream }, call) {
+  async function run({ method, url, headers, credentials, timeoutMs, readTimeoutMs, maxBody, stream }, call) {
     const controller = new AbortController();
     call.signal.addEventListener('abort', () => controller.abort());
     const abortAfter = (ms, what) => (ms === null ? undefined : setTimeout(
@@ -98,7 +83,7 @@
     };
     try {
       const request = new Request(url, {
-        method, headers, body: decodeBody(body), credentials, signal: controller.signal,
+        method, headers, body: call.octets[0], credentials, signal: controller.signal,
       });
       const response = await step(fetch(request), (error) => networkError(error, url));
       const head = { status: response.status, url: response.url, headers: [...response.headers] };
@@ -112,7 +97,7 @@
         if (done) break;
         octets += value.length;
         if (stream) {
-          call.emit({ body: encodeBody(value) }, { more: true });
+          call.emit(null, { more: true, octets: [value] });
         } else if (maxBody !== null && octets > maxBody) {
           controller.abort();
           throw tooLarge(octets);
@@ -126,7 +111,7 @@
         const bytes = new Uint8Array(octets);
         let at = 0;
         for (const chunk of chunks) { bytes.set(chunk, at); at += chunk.length; }
-        call.emit({ ...head, body: encodeBody(bytes) });
+        call.emit(withBody(head, bytes));
       }
     } catch (error) {
       call.fail(error);
